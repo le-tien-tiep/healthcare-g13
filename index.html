@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Healthcare Monitor — Nhóm 13 (ESP32)</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --border: #dfe5ec;
+      --text: #111827;
+      --muted: #5f6b7a;
+      --primary: #0f6b73;
+      --primary-hover: #0b5359;
+      --ok-bg: #eef7f6;
+      --ok-border: #b8dad7;
+      --ok-text: #0d5a5f;
+      --warn-bg: #fef7e8;
+      --warn-border: #f0cf8e;
+      --warn-text: #8a5300;
+      --alert-bg: #fdeeee;
+      --alert-border: #eab6b6;
+      --alert-text: #991b1b;
+      --radius: 10px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .brand p {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9ca3af;
+    }
+
+    .dot.live { background: #0f766e; }
+    .dot.err  { background: #b91c1c; }
+
+    /* Alert Banner */
+    .alert-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      border: 1px solid var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      margin-bottom: 20px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .alert-bar.warning {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .alert-bar.critical {
+      background: var(--alert-bg);
+      border-color: var(--alert-border);
+      color: var(--alert-text);
+    }
+
+    .alert-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+      opacity: 0.85;
+    }
+
+    .alert-value {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: #f0f3f6;
+    }
+
+    .btn-danger-outline {
+      background: #ffffff;
+      color: var(--alert-text);
+      border-color: var(--alert-border);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: #fef2f2;
+    }
+
+    /* Vitals Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .metric-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 10px;
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-size: 34px;
+      font-weight: 700;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .metric-unit {
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .metric-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Main Split Section */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 650;
+      color: var(--text);
+    }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 230px;
+      display: block;
+    }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      background: #fafbfc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    .field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #ffffff;
+    }
+
+    .ai-output {
+      margin-top: 14px;
+      padding: 12px;
+      background: #f8fafb;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 13px;
+    }
+
+    .ai-output-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .ai-output-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .note-text {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      min-height: 16px;
+    }
+
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 900px) {
+      .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 14px; }
+      .metrics-grid {
+        grid-template-columns: 1fr;
+      }
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .metric-value { font-size: 30px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Healthcare Monitor — Nhóm 13</h1>
+        <p>Hệ thống giám sát sức khỏe IoT · ESP32 DevKit V1 · Blynk Cloud API</p>
+      </div>
+      <div class="header-meta">
+        <span id="lastUpdate">Cập nhật: --:--:--</span>
+        <span class="status-pill">
+          <span class="dot" id="connDot"></span>
+          <span id="connText">Đang kết nối</span>
+        </span>
+        <button class="btn btn-outline" id="togglePollBtn" type="button">Tạm dừng</button>
+      </div>
+    </header>
+
+    <!-- Trạng thái cảnh báo (V10) & nút Snooze 60s (V8) -->
+    <section class="alert-bar" id="alertBar" role="status" aria-live="polite">
+      <div>
+        <div class="alert-label">Trạng thái cảnh báo (V10)</div>
+        <div class="alert-value" id="alertStatus">NORMAL</div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <button class="btn btn-danger-outline" id="muteBtn" type="button">
+          Tắt còi tạm thời (60s)
+        </button>
+      </div>
+    </section>
+
+    <!-- 4 chỉ số chính -->
+    <section class="metrics-grid">
+      <div class="card">
+        <div class="metric-label">Nhịp tim (V0)</div>
+        <div class="metric-value-row">
+          <span class="metric-value" id="valHR">--</span>
+          <span class="metric-unit">bpm</span>
+        </div>
+        <div class="metric-sub" id="subHR">Ngưỡng mặc định: 55 – 100 bpm</div>
+      </div>
+
+      <div class="card">
+        <div class="metric-label">Nồng độ oxy SpO2 (V1)</div>
+        <div class="metric-value-row">
+          <span class="metric-value" id="valSpO2">--</span>
+          <span class="metric-unit">%</span>
+        </div>
+        <div class="metric-sub">Ngưỡng an toàn: ≥ 95%</div>
+      </div>
+
+      <div class="card">
+        <div class="metric-label">Nhiệt độ (V2)</div>
+        <div class="metric-value-row">
+          <span class="metric-value" id="valTemp">--</span>
+          <span class="metric-unit">°C</span>
+        </div>
+        <div class="metric-sub">Cảm biến môi trường DHT11</div>
+      </div>
+
+      <div class="card">
+        <div class="metric-label">Độ ẩm (V3)</div>
+        <div class="metric-value-row">
+          <span class="metric-value" id="valHumi">--</span>
+          <span class="metric-unit">%</span>
+        </div>
+        <div class="metric-sub">Cảm biến môi trường DHT11</div>
+      </div>
+    </section>
+
+    <!-- Biểu đồ thời gian thực + Hồ sơ AI -->
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Diễn biến nhịp tim & nhiệt độ (30 mẫu gần nhất)</div>
+          <div class="legend">
+            <span class="legend-item">
+              <span class="swatch" style="background:#0f6b73;"></span>Nhịp tim (bpm)
+            </span>
+            <span class="legend-item">
+              <span class="swatch" style="background:#b45309;"></span>Nhiệt độ (°C)
+            </span>
+          </div>
+        </div>
+        <canvas id="trendChart" width="680" height="230"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Cá nhân hóa ngưỡng AI (Gemini)</div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="inputAge">Tuổi (V4)</label>
+            <input type="number" id="inputAge" min="1" max="120" value="20" />
+          </div>
+          <div class="field">
+            <label for="inputHeight">Cao (cm · V5)</label>
+            <input type="number" id="inputHeight" min="50" max="250" value="168" />
+          </div>
+          <div class="field">
+            <label for="inputWeight">Nặng (kg · V6)</label>
+            <input type="number" id="inputWeight" min="4" max="300" value="59" />
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" id="calcAiBtn" type="button" style="flex:1;">
+            Tính ngưỡng AI (V7)
+          </button>
+        </div>
+
+        <div class="ai-output">
+          <div class="ai-output-label">Ngưỡng AI hiện hành (V9)</div>
+          <div class="ai-output-value" id="valAI">Chưa có dữ liệu</div>
+        </div>
+
+        <div class="note-text" id="actionMessage"></div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Device ID: 15006027 · MQTT Broker: 139.59.96.65:1883 (ueh/iot/group13/telemetry)</span>
+      <span>Đồng bộ mỗi 2 giây qua Blynk Cloud HTTP API</span>
+    </footer>
+  </div>
+
+  <script>
+    const BLYNK_TOKEN = "a2Bsskg5y0nDHMGQbS9zFei045vEG2YO";
+    const API_BASE = "https://blynk.cloud/external/api";
+    const POLL_MS = 2000;
+    const MAX_POINTS = 30;
+
+    let polling = true;
+    let pollTimer = null;
+    let profileLoaded = false;
+
+    const hrHistory = [];
+    const tempHistory = [];
+
+    const el = (id) => document.getElementById(id);
+
+    async function blynkGet(pin) {
+      const res = await fetch(`${API_BASE}/get?token=${encodeURIComponent(BLYNK_TOKEN)}&${pin}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.text()).trim();
+    }
+
+    async function blynkSet(pin, value) {
+      const res = await fetch(
+        `${API_BASE}/update?token=${encodeURIComponent(BLYNK_TOKEN)}&${pin}=${encodeURIComponent(value)}`
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return true;
+    }
+
+    function setConnectionState(ok, msg) {
+      const dot = el("connDot");
+      dot.classList.remove("live", "err");
+      dot.classList.add(ok ? "live" : "err");
+      el("connText").textContent = msg;
+    }
+
+    function updateAlertBanner(statusText) {
+      const bar = el("alertBar");
+      const clean = (statusText || "NORMAL").replace(/^"|"$/g, "").trim();
+      el("alertStatus").textContent = clean;
+
+      bar.classList.remove("warning", "critical");
+      const upper = clean.toUpperCase();
+      if (upper.includes("MUTE") || upper.includes("SNOOZE")) {
+        bar.classList.add("warning");
+      } else if (upper !== "NORMAL" && upper !== "") {
+        bar.classList.add("critical");
+      }
+    }
+
+    function showMessage(text, isError = false) {
+      const msg = el("actionMessage");
+      msg.textContent = text;
+      msg.style.color = isError ? "#991b1b" : "#5f6b7a";
+    }
+
+    function drawChart() {
+      const canvas = el("trendChart");
+      const ctx = canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(230 * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(230 * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const W = rect.width;
+      const H = 230;
+      const padL = 40;
+      const padR = 40;
+      const padT = 16;
+      const padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Horizontal gridlines (HR scale 40 - 160)
+      const hrMin = 40, hrMax = 160;
+      const tMin = 20, tMax = 45;
+
+      ctx.strokeStyle = "#e6ebf0";
+      ctx.lineWidth = 1;
+      ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillStyle = "#6b7280";
+
+      const steps = 4;
+      for (let i = 0; i <= steps; i++) {
+        const y = padT + (plotH / steps) * i;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(W - padR, y);
+        ctx.stroke();
+
+        const hrVal = Math.round(hrMax - ((hrMax - hrMin) / steps) * i);
+        ctx.textAlign = "right";
+        ctx.fillText(hrVal, padL - 6, y + 4);
+
+        const tVal = (tMax - ((tMax - tMin) / steps) * i).toFixed(0);
+        ctx.textAlign = "left";
+        ctx.fillText(tVal + "°", W - padR + 6, y + 4);
+      }
+
+      if (hrHistory.length < 2) {
+        ctx.fillStyle = "#6b7280";
+        ctx.textAlign = "center";
+        ctx.fillText("Đang thu thập dữ liệu...", W / 2, H / 2);
+        return;
+      }
+
+      const drawLine = (data, minV, maxV, color) => {
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        data.forEach((v, idx) => {
+          const x = padL + (idx / (MAX_POINTS - 1)) * plotW;
+          const clamped = Math.max(minV, Math.min(maxV, v));
+          const y = padT + plotH - ((clamped - minV) / (maxV - minV)) * plotH;
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+
+      drawLine(hrHistory, hrMin, hrMax, "#0f6b73");
+      drawLine(tempHistory, tMin, tMax, "#b45309");
+
+      ctx.fillStyle = "#6b7280";
+      ctx.textAlign = "left";
+      ctx.fillText("Cũ hơn", padL, H - 6);
+      ctx.textAlign = "right";
+      ctx.fillText("Hiện tại", W - padR, H - 6);
+    }
+
+    async function fetchAll() {
+      try {
+        const pins = ["v0", "v1", "v2", "v3", "v9", "v10"];
+        const [v0, v1, v2, v3, v9, v10] = await Promise.all(pins.map(blynkGet));
+
+        const hr = parseFloat(v0);
+        const spo2 = parseFloat(v1);
+        const temp = parseFloat(v2);
+        const humi = parseFloat(v3);
+
+        el("valHR").textContent = isNaN(hr) ? "--" : Math.round(hr);
+        el("valSpO2").textContent = isNaN(spo2) ? "--" : Math.round(spo2);
+        el("valTemp").textContent = isNaN(temp) ? "--" : temp.toFixed(1);
+        el("valHumi").textContent = isNaN(humi) ? "--" : Math.round(humi);
+        el("valAI").textContent = v9 ? v9.replace(/^"|"$/g, "") : "Chưa có dữ liệu";
+        updateAlertBanner(v10);
+
+        if (!isNaN(hr) && !isNaN(temp)) {
+          hrHistory.push(hr);
+          tempHistory.push(temp);
+          if (hrHistory.length > MAX_POINTS) hrHistory.shift();
+          if (tempHistory.length > MAX_POINTS) tempHistory.shift();
+          drawChart();
+        }
+
+        if (!profileLoaded) {
+          const [age, height, weight] = await Promise.all([
+            blynkGet("v4"), blynkGet("v5"), blynkGet("v6")
+          ]);
+          if (age) el("inputAge").value = age;
+          if (height) el("inputHeight").value = height;
+          if (weight) el("inputWeight").value = weight;
+          profileLoaded = true;
+        }
+
+        const now = new Date();
+        el("lastUpdate").textContent = "Cập nhật: " + now.toLocaleTimeString("vi-VN");
+        setConnectionState(true, "Trực tuyến");
+      } catch (err) {
+        setConnectionState(false, "Mất kết nối");
+      }
+    }
+
+    el("muteBtn").addEventListener("click", async () => {
+      const btn = el("muteBtn");
+      btn.disabled = true;
+      try {
+        await blynkSet("v8", 1);
+        showMessage("Đã gửi lệnh tắt còi tạm thời (60 giây) lên ESP32.");
+        setTimeout(() => blynkSet("v8", 0).catch(() => {}), 800);
+        setTimeout(fetchAll, 1200);
+      } catch (e) {
+        showMessage("Không gửi được lệnh BuzzMute. Vui lòng kiểm tra mạng.", true);
+      } finally {
+        setTimeout(() => { btn.disabled = false; }, 1000);
+      }
+    });
+
+    el("calcAiBtn").addEventListener("click", async () => {
+      const btn = el("calcAiBtn");
+      const age = el("inputAge").value.trim();
+      const height = el("inputHeight").value.trim();
+      const weight = el("inputWeight").value.trim();
+
+      if (!age || !height || !weight) {
+        showMessage("Vui lòng nhập đầy đủ Tuổi, Chiều cao và Cân nặng.", true);
+        return;
+      }
+
+      btn.disabled = true;
+      showMessage("Đang gửi thông số và yêu cầu Gemini AI tính ngưỡng...");
+      try {
+        await Promise.all([
+          blynkSet("v4", age),
+          blynkSet("v5", height),
+          blynkSet("v6", weight),
+        ]);
+        await blynkSet("v7", 1);
+        setTimeout(() => blynkSet("v7", 0).catch(() => {}), 800);
+        setTimeout(() => {
+          fetchAll();
+          showMessage("Đã yêu cầu cập nhật ngưỡng AI (V9).");
+        }, 2500);
+      } catch (e) {
+        showMessage("Không gửi được dữ liệu lên Blynk Cloud.", true);
+      } finally {
+        setTimeout(() => { btn.disabled = false; }, 2000);
+      }
+    });
+
+    el("togglePollBtn").addEventListener("click", () => {
+      polling = !polling;
+      el("togglePollBtn").textContent = polling ? "Tạm dừng" : "Tiếp tục";
+      if (polling) {
+        fetchAll();
+        pollTimer = setInterval(fetchAll, POLL_MS);
+      } else {
+        clearInterval(pollTimer);
+      }
+    });
+
+    window.addEventListener("resize", drawChart);
+
+    // Khởi chạy
+    drawChart();
+    fetchAll();
+    pollTimer = setInterval(fetchAll, POLL_MS);
+  </script>
+</body>
+</html>
